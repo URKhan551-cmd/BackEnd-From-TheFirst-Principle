@@ -1,0 +1,48 @@
+1  Client => browser/ mobile app
+2  Server entry point => HTTP server/Network listener
+
+3  Middlewares Pipeline => requestLogging  / CORS / Authentication / Security Headers / BodyParsing
+
+4  Router-- Controller  => HTTP input/output coordinate.
+5  Service Layer  => Business Logic & Orchestration
+6  Repository Layer =>  Data access / persistance
+7  Database  =>  postgreSQL / MySql / MongoDB
+
+Middlewares is not a seperate layer between every component. itis composable req-processing mechanism
+
+why do we need these layers ?
+
+app.post("/books", async (req, res) => {
+    const {title, author} = req.body;
+    if(!title || !author) {
+        return res.status(400).json({
+            error: "Missig Fields",
+        });
+    }
+
+    const book = await db.query("INSERT INTO books (title, author) VALUES ($1, $2) RETURNING *", [title, author]);
+
+    res.status(201).json(book.rows[0]);
+});
+this can work but imagine we eventually needs ::
+    Authentication
+    permission chechking
+    duplicate-book detection
+    subscription limits
+    database transactions
+    audit logs
+    emial notification
+    external api integration.
+
+    now it isresponsible for too many things
+because of COUPLING::  coupling mean component become dependant on each other inetrnal implementation.
+TO reduce coupling we need seperation of concerns and layers.
+
+Controller  --- HTTP communication  req, res
+Service     --- Business decision   Business rules
+Repository  --- Data persistance    Database
+Middleware  --- Shared Request processing   Request Pipeline
+Context     --- Request-scoped information cancellation   req lifetime
+
+
+

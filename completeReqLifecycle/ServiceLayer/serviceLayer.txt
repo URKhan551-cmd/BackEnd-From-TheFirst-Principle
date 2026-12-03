@@ -1,0 +1,16 @@
+what should the application do ?
+ A controller Answer how does the client communicate with the app ?
+
+ example Imagine a user wants to create  a book
+ my business logic rules.
+
+ 1: A book must have Title 
+ 2: A book must have  an author
+ 3:  A user cannot create  the same book twice
+ 4: A free acount can create att most 10 books 
+ 5: aftter succesful creation, an event should be recorded.
+
+
+ they dont belong to DB sql query / HTTP controller
+
+ 
