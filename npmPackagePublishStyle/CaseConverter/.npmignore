@@ -1,0 +1,4 @@
+index.test.js
+/// through command line how we gonna add any file into ignore 
+// echo "filename" > .npmignore
+
