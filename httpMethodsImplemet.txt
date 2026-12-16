@@ -231,3 +231,52 @@ However, a PATCH request that sets an email to a particular value can be idempot
 Engineering insight: Idempotency depends on the operation's intended effect, not simply the method name.
 
   
+???????????????????????????????????????????/
+
+5: ** 2.5 DELETE — Remove a resource
+Example:
+DELETE /api/v1/users/123 HTTP/1.1
+Host: localhost:8080
+
+The server processes a deletion request.
+
+Possible response:
+HTTP/1.1 204 No Content
+
+Why 204?
+
+Because the deletion succeeded and the server has no response representation to send.
+
+Another valid response could be:
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "message": "User deleted"
+}
+
+Or 202 Accepted if deletion has been accepted for asynchronous processing but is not complete.
+What does DELETE actually delete?
+This is an important domain-design question.
+
+For a document management application, DELETE might mean:
+- Remove the metadata record.
+- Remove the physical file.
+- Mark the document as deleted.
+- Schedule asynchronous deletion.
+- Move the document to a recoverable trash state.
+HTTP does not dictate your internal deletion mechanism.
+
+The API contract must define the expected externally visible behavior.
+
+DELETE is defined as idempotent.
+
+If the same deletion request is repeated, the intended final state remains that the resource is absent.
+
+However, the response codes can differ:
+First DELETE  → 204 No Content
+Second DELETE → 404 Not Found
+
+That does not automatically violate idempotency.
+
+The server's resulting intended state is the important part.
