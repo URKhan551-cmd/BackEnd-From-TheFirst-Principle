@@ -1,0 +1,233 @@
+GET:  use to Retrieve Representation 
+
+representation mean not as a whole data set just a representation 
+{
+name
+id
+email
+}
+but when i talk anout the actual; data inside the DB that would be 
+{
+  id
+  name
+  email
+  createdAt
+  hashCode
+  size
+}
+Notice the word representation.
+The server is not necessarily returning its internal database record directly.
+It returns a representation of the resource.
+
+  This is an important security and architecture boundary.
+
+The API controls which representation is exposed.
+GET should be safe
+HTTP defines GET as a safe method.
+
+What does safe mean?
+
+It means the client is not requesting a state-changing operation.
+
+It does not mean that GET can never cause internal activity.
+
+For example, your server might:
+- Write access logs.
+- Update metrics.
+- Populate a cache.
+- Update internal monitoring data.
+These incidental effects do not change the intended meaning of the requested resource operation.
+  However, this is a bad API design:
+
+GET /api/v1/users/123/delete
+
+Why?
+Because GET is expected to be safe.
+Browsers, crawlers, caches and other HTTP infrastructure may automatically issue GET requests.
+If GET deletes something, unintended state changes can occur.
+Engineering principle: GET retrieves representations; it should not perform requested business-state mutations.
+These examples return static data for now. Later we will connect them to a service and repository.
+
+?????????????????????????????????????????????????????????????????????????????
+2: ** POST : Submit data for procesing.
+if a client wanna craete a user it should send some relattive data to server 
+HTTP Request
+     |
+     v
+Validate JSON
+     |
+     v
+Validate business rules
+     |
+     v
+Generate user ID
+     |
+     v
+Persist user
+     |
+     v
+Return result
+
+Possible response:
+HTTP/1.1 201 Created
+Content-Type: application/json
+Location: /api/v1/users/123
+
+{
+  "id": "123",
+  "name": "Umair",
+  "email": "umair@example.com"
+}
+
+Why 201 Created?
+Because a new resource was successfully created.
+Why the Location header?
+It identifies the location of the newly created resource.
+
+It can be used for:
+- Creating a user.
+- Submitting an order.
+- Starting a payment.
+- Executing a search operation with a complex body.
+- Uploading a document.
+- Triggering a workflow.
+For example:
+POST /api/v1/documents
+
+Could create a document.
+POST /api/v1/payments
+
+POST is not Idempotent by default.
+
+?????????????????????????????????????????????
+3:: **PUT — Replace a resource
+Suppose the existing resource is:
+{
+  "id": "123",
+  "name": "Umair",
+  "email": "old@example.com",
+  "city": "Sharjah"
+}
+
+You want to replace its representation.
+
+Send:
+PUT /api/v1/users/123 HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Umair",
+  "email": "new@example.com",
+  "city": "Dubai"
+}
+
+The intended semantics are replacement of the target resource's representation.
+
+PUT does not mean blindly deleting every internal database column that isn't present in the request.
+
+Your API must define how its representation maps to internal state. Server-managed fields such as IDs, creation timestamps and internal metadata can remain managed by the server.
+What if a field is omitted?
+Suppose the existing resource contains:
+{
+  "name": "Umair",
+  "email": "old@example.com",
+  "city": "Sharjah"
+}
+
+The client sends:
+{
+  "name": "Umair",
+  "email": "new@example.com"
+}
+
+Under a replacement-oriented contract, city is not included in the new representation.
+The API must define whether it is reset, removed or populated according to a documented default.
+
+PUT is an IDEMPOTENT
+
+If the same PUT is executed repeatedly with the same representation, the intended resulting state remains the same.
+
+???????????????????????????????????????????????????????????????/
+
+4: ** PATCH — Partially modify a resource
+Now imagine you only want to change the user's email.
+
+You don't want to send the entire user representation.
+
+You send:
+PATCH /api/v1/users/123 HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "new@example.com"
+}
+
+The server updates the specified field while preserving other fields according to the API's patch semantics.
+
+Before:
+{
+  "id": "123",
+  "name": "Umair",
+  "email": "old@example.com",
+  "city": "Sharjah"
+}
+
+After:
+{
+  "id": "123",
+  "name": "Umair",
+  "email": "new@example.com",
+  "city": "Sharjah"
+}
+
+Important: PATCH does not automatically mean merge JSON
+PATCH defines a partial modification operation, but the exact instructions depend on the patch document format.
+
+Two widely used formats are:
+
+JSON Merge Patch (RFC 7396)
+Content-Type: application/merge-patch+json
+
+Example:
+{
+  "email": "new@example.com",
+  "city": null
+}
+
+In JSON Merge Patch, null removes the corresponding member.
+
+JSON Patch (RFC 6902)
+Content-Type: application/json-patch+json
+
+Example:
+[
+  {
+    "op": "replace",
+    "path": "/email",
+    "value": "new@example.com"
+  }
+]
+
+JSON Patch provides explicit operations such as:
+- add
+- remove
+- replace
+- move
+- copy
+- test
+We will implement a simpler application-defined PATCH contract first, then examine the standardized formats.
+
+  IDEMPOTENCY :
+[
+  {
+    "op": "add",
+    "path": "/items/-",
+    "value": "document.pdf"
+  }
+]
+
+Repeatedly applying this operation can add duplicate elements.
+However, a PATCH request that sets an email to a particular value can be idempotent.
+Engineering insight: Idempotency depends on the operation's intended effect, not simply the method name.
+
+  
