@@ -280,3 +280,98 @@ Second DELETE → 404 Not Found
 That does not automatically violate idempotency.
 
 The server's resulting intended state is the important part.
+
+
+???????????????????????????????????????????????????
+6: SAFETY:
+here a method which cannot change state of the persistent storage or data.
+LIKE :: GET / OPTIONS / HEAD
+??????????????
+
+7:: IDEMPOTENCY::
+For HTTP, this describes the intended effect of repeating the same request, not necessarily an identical response or an identical execution trace.
+
+HTTP method comparison
+Method	Safe	Idempotent
+GET	    Yes	   Yes
+HEAD	  Yes	   Yes
+OPTIONS	Yes	   Yes
+POST	  No	   Not generally
+PUT	    No	   Yes
+PATCH	  No	   Not guaranteed
+DELETE	No	   Yes
+
+
+Why does this matter in distributed systems?
+Imagine your document API:
+POST /api/v1/documents
+
+The client sends a document upload.
+
+The server successfully stores it.
+
+But the response gets lost.
+
+The client doesn't know whether the operation succeeded.
+
+It retries.
+
+Without deduplication:
+Upload 1 → Document created
+Upload 2 → Duplicate document created
+Upload 3 → Another duplicate created
+
+Now consider:
+POST /api/v1/documents
+Idempotency-Key: upload-12345
+
+The server maintains an operation record.
+
+Conceptually:
+Idempotency key
+       |
+       v
+Operation record
+       |
+       +---- Request fingerprint
+       |
+       +---- Processing state
+       |
+       +---- Original result
+
+On retry:
+1. Find the existing key.
+2. Verify that the request matches the original operation.
+3. If completed, return the previous result.
+4. If still processing, follow a defined in-progress policy.
+5. If the same key is used for a different payload, reject it.
+A real implementation also needs atomic persistence and concurrency control.
+
+This is an excellent example of how HTTP semantics connect to database transactions and distributed systems.
+
+________________________________________________________________
+Important HTTP method details engineers often overlook
+GET request bodies
+HTTP does not define generally applicable semantics for content in a GET request body. Some implementations may accept one, but clients and intermediaries may not support it consistently.
+
+Prefer query parameters for ordinary GET filtering.
+GET /api/v1/users?role=admin
+
+DELETE request bodies
+DELETE can technically have a body, but its semantics are not generally defined, and some intermediaries may reject or ignore it.
+
+Prefer a resource-oriented URL and explicit query parameters where appropriate.
+POST versus PUT
+Suppose we want to create user 123.
+
+POST:
+POST /api/v1/users
+
+The server typically assigns the ID.
+
+PUT:
+PUT /api/v1/users/123
+
+The client identifies the target resource, and the server creates or replaces its state according to the API contract.
+Both can create resources in appropriate designs.
+
