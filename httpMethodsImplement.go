@@ -114,9 +114,112 @@ func (api *API) userHandler(w http.ResponseWriter, r *http.Request){
     case http.MethodPut, http.MethodPatch:
     var input User
 
-    if err := readJSON()
+    if err := readJSON(r, &input); err != nil {
+      sendJSON(w, http.StatusBadRequest, map[string]string{
+        "error": "Invalid bad request body"
+      })
+      return
+    }
+
+    api.mu.Lock()
+    current, exists := api.users[id]
+
+    if !exists {
+      api.mu.Unlock()
+      http.NotFound(w, r)
+      return
+    }
+
+    if r.Method == http.MethodPut {
+      if input.Name == "" || input.Email == "" {
+        api.mu.Unlock()
+        sendJSON(w, http.StatusBadRequest, map[string]string{
+          "error": "Complete user representation required"
+        })
+        return
+      }
+
+      current.Name = input.Name
+      current.Email = input.Email
+    } else {
+      if input.Name != "" {
+        current.Name = input.Name
+      }
+      if input.Email != "" {
+        current.Email = input.Email
+      }
+      
+    }
+
+    api.users[id] = current
+    api.mu.Unlock()
+    sendJSON(w, http.StatusOK, current)
+
+
+    case http.MethodDelete:
+    api.mu.Lock()
+
+    _, exists := api.users[id]
+
+    if exists {
+      delete(api.users, id)
+    }
+    
+    api.mu.Unlock()
+
+    if !exists {
+      http.NotFound(w, r)
+      return
+    }
+
+    w.WriteHeader(http.StatusNoContent)
+
+    default:
+    w.Header().Set("Allow", "GET, PUT, PATCH, DELETE")
+    sendJSON(w, http.StatusMethodNotAllowed, map[string]string{
+      "error": "Method not allowed"
+    })
   }
 }
+
+
+func main(){
+  api := &API{
+    users: map[string]User{
+      "123"{
+        ID: "123",
+        Name: "umair",
+        Email: "example@gmainl.com",
+      },
+    },
+  }
+
+  mux := http.NewServeMux()
+
+  mux.HandleFunc("/api/v1/users", api.usersHandler)
+  mux.HandleFunc("api/v1/users/", api.userHandler)
+
+  log.Println("Server listening on: 8080")
+
+  if err := http.ListenAndServe(":8080", mux); err != nil &&
+  err != http.ErrServerClosed &&
+  err != io.EOF {
+    log.Fatal(err)
+  }
+  
+}
+
+// A few deliberate engineering details:
+// 1. The mutex protects shared in-memory state because Go's HTTP server can handle requests concurrently.
+// 2. RLock() allows multiple readers.
+// 3. Lock() protects modifications.
+// 4. The JSON decoder reads directly from the request body.
+// 5. http.MaxBytesReader places a limit on request-body size.
+// 6. The Allow header communicates supported methods after a 405 response.
+// This is still an educational implementation. We will improve its validation, identifier generation, routing and error architecture in subsequent work.
+
+// One subtle issue to remember: using ordinary Go structs for PATCH can make omitted fields indistinguishable from zero values. 
+// A pointer-based or explicit field-presence representation is needed for a reliable update contract.
 
 
 
