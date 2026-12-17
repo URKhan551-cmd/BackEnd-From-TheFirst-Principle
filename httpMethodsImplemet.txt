@@ -375,3 +375,44 @@ PUT /api/v1/users/123
 The client identifies the target resource, and the server creates or replaces its state according to the API contract.
 Both can create resources in appropriate designs.
 
+Conditional requests
+What if two clients update the same user simultaneously?
+
+Initial state:
+{
+  "name": "Umair",
+  "city": "Sharjah"
+}
+
+Client A reads the resource.
+
+Client B reads the resource.
+
+Client A updates the city to Dubai.
+
+Client B updates the name.
+
+What happens if Client B submits an outdated full replacement?
+
+Client B might accidentally overwrite Client A's update.
+
+HTTP provides conditional request mechanisms such as:
+ETag: "version-5"
+
+A client can submit:
+PUT /api/v1/users/123
+If-Match: "version-5"
+
+If the resource has changed, the server can reject the stale update with:
+HTTP/1.1 412 Precondition Failed
+
+This is optimistic concurrency control.
+
+We will revisit this when we build our document API.
+
+
+____________________________________________________________
+
+Semantic IMPLEMENTATION HAS BEEN THERE IN httpMethodsImplement.js and Go
+
+____________________________________________________________________
