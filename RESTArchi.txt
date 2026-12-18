@@ -72,3 +72,104 @@ Layered system	                Client may communicate through proxies, gateways 
 Code on demand	                Optional: server can provide executable code to clients
 These constraints work together. Simply naming endpoints /users and /documents does not make an API RESTful.
 
+
+______________________________________
+MODULE 5:: REST Cachebility and Layers Architechture:
+connect Rest Principles with Performance, Networking and Distributed System.
+
+Why do API need Caching???
+imagine my server got 10,000 requests 
+GET /documents/doc-101   -->> here is the request resource which has been requested 10 thousands times.
+
+how a server calls 10,000 calls to get just the same doc which has been calls previously. why i do calls 10,000 time for the same resource.
+why not to keep that retrieved doc inside a cache for seconds or next calls. for keep the server calm and less workload on it.
+
+Request FLOW:
+requests client -> LoadBalancer -> Node/Go server -> database -> application -> client.
+
+no need to query 10,000 time for the same doc. Introduce Cache 
+client -> app/apiGATEWAY -> cacheLookup -> cache HIT or cache Miss
+
+- Cache hit: Requested data exists in the cache and is usable.
+- Cache miss: Data is unavailable or cannot be reused, so another source must be queried.
+Caching reduces latency and database load, but introduces a new engineering problem: how do we know cached data is still valid?
+________________________________
+HTTP-CACHING-HEADER-CONTROL
+here HTTP comes into Play HTTP Header has Caching control.
+
+http/1.1 200 OK
+Content-Type: Application/json
+Cache-Control: public, max-age=60
+
+this tells cache eligible on that resource for max 60 seconds.  after that time it need to be refreshed.
+Directive	       Meaning
+max-age=60       for 60 seconds
+no-cache	       Must validate before reuse
+no-store	       Do not store the response
+private	         Only private caches, such as a browser cache
+public	         May be stored by shared caches, subject to other rules
+must-revalidate	 Must revalidate once stale before reuse
+
+
+people's get confused to get these two cache http strategies
+no-cache does not mean "never cache."   = It means the cached response must be validated before reuse.
+no-store is the directive that prohibits storage.
+For sensitive user documents, you might use:
+Cache-Control: private, no-store
+
+better decision to take is depends on data, authorizationa and caching infrastructure.
+
+_______________________________________
+ETag:: validator for whether the data changes::
+it used to check the resource is valid or not if not recall or retrieve.
+
+http/1.1 200 OK
+ETag: "doc-v5"
+Cache-Control: private, max-age=0
+
+now a client send request:   
+GET /documents/doc-101
+If-None-Match: "doc-v5"
+
+the server will check the current represenattion is still valid  nothing change.
+if nothing changed::
+http/1.1 304 Not Modified
+ETag: "doc-v5"
+the server will not send JSON body again. it will reuse the stored representation.
+
+* If the document changed, the server sends a new representation with an updated ETag.
+
+Conditional GET
+1. Client receives document version 5 and stores its ETag.
+2. Client requests the document again using If-None-Match.
+3. Server compares the validator with the current representation.
+4. Returns 304 if unchanged, or 200 with the new representation if changed.
+This is called conditional request validation.
+
+ETag connects to Concurrency Controls...
+imagine we are trying to request where req A is trying o modify doc-101 and req B now also modify doc-101 
+req A reads doc and enter into operation.
+req B reads the same doc-101.
+req A did changes and now ETag is succefully change.
+but req B has the same read doc which has been reads by req A not B could overwrite A but here is the twist when it send to server
+the server validate the current B chabges to A changes where found difference so it will fails 
+
+Without concurrency control, B could accidentally overwrite A's changes.
+
+Instead, B sends:
+PUT /documents/doc-101
+If-Match: "doc-v5"
+Content-Type: application/json
+
+The server compares the supplied validator with the current version.
+
+Because the current version is now 6, the condition fails:
+HTTP/1.1 412 Precondition Failed
+
+This is optimistic concurrency control.
+
+- If-None-Match is commonly used for cache validation.
+- If-Match can prevent updates based on stale representations.
+ETags are validators, not necessarily database version numbers. Your implementation must ensure that the validator correctly represents the state relevant to the operation.
+
+
