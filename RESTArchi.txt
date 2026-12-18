@@ -1,0 +1,74 @@
+HTTP is a communication protocol. But REST ia an architechture how we designed networked system.
+________________________
+RESOURCE-ORIENTED-DESIGN:
+A resource is what our app can do act on, expose and manages it.
+like Order/Payment/Documents/Users/etc....
+how we would identify these resource by help of URL which has been directed us to there.
+and What ations we can act on these resources can be written as method HTTP GET/POST/PATCH/DELETE
+
+(Resource-oriented)
+POST   /documents
+GET    /documents/doc-101
+DELETE /documents/doc-101
+
+The URL identifies a resource; the HTTP method describes the operation.
+Why is the second design useful?
+Because the same resource can support multiple operations without inventing a separate URL for every action.
+
+__________________________
+2: REPRESENTATION: Resource data and Actual data:
+here json has to be respresenattional data to get or received by client.
+DataBase Data structure.
+{
+  "id": "doc-101",
+  "title": "Backend Engineering",
+  "ownerId": "user-22",
+  "internalStoragePath": "/mnt/private/abc",
+  "deletedAt": null
+}
+
+But your public API returns:
+{
+  "id": "doc-101",
+  "title": "Backend Engineering"
+}
+our actual database data should not be going towards the client it has security vulnerabilities.
+we hide the actual data behind the represenattion thats why representation maters a lot.
+This separation is important for security, internal architecture changes and API compatibility.
+
+______________________________________________
+3: STATELESSNESS:: 
+most important rest constraints.
+
+each req has to be with all the possible information that server needs to understand  and works process the req reliabaly.
+the server must not depends on the req conversational history which holds by application memory.
+
+Imagine:
+GET /documents/doc-101
+Authorization: Bearer <token>
+
+The server authenticates the request using the supplied credentials.
+
+It should not require the same user to have previously called:
+POST /login
+
+on the same application server instance, with that instance remembering the user's login in local memory.
+
+A server can still store persistent data, sessions in an external store, database records and caches. 
+Statelessness does not mean the entire application has no state. 
+It means the API interaction does not depend on hidden client-session context maintained by one server.
+
+this matters in SCALLING 
+a Client --> Requests --> Load balancer  ->> Server A + Server B + Server C    ==>> Shared database / persistent storage
+If the user's next request reaches Server C instead of Server A, Server C can still process it using the request's 
+credentials and shared application data.  This makes horizontal scaling easier.
+
+Constraint	                    Engineering meaning
+Client-server	                  Separate client interface from server responsibilities
+Statelessness	                  Each request carries the context needed to process it
+Cacheability	                  Responses declare whether they can be cached
+Uniform interface	              Consistent resource identification and interaction
+Layered system	                Client may communicate through proxies, gateways and other layers
+Code on demand	                Optional: server can provide executable code to clients
+These constraints work together. Simply naming endpoints /users and /documents does not make an API RESTful.
+
