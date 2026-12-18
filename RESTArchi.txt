@@ -172,4 +172,90 @@ This is optimistic concurrency control.
 - If-Match can prevent updates based on stale representations.
 ETags are validators, not necessarily database version numbers. Your implementation must ensure that the validator correctly represents the state relevant to the operation.
 
+The server must not silently overwrite version 6 with Client A's stale version 5 representation.
+
+The client can then retrieve the latest document, reconcile the changes and submit a new update.
+
+The important principle is that the comparison and update must be atomic. If the server checks the version and then updates it in separate unprotected operations, another update can happen between those steps.
+
+_______________________________________________________
+REST.Layered Architechture :
+this is also contrain of REST where each and every layer has been controlling its own functionality no need to understand and knowing
+about each other responsibilities.
+For example, a CDN shouldn't need to understand how your application calculates a document's business permissions. The service layer shouldn't need to know how the TCP connection was established.
+
+This is separation of responsibilities across system boundaries.
+
+_________________________________________________
+Implement Caching in NODE and GO:
+
+node.js
+const cache = new Map();
+
+function getDoc(id){
+const cached = cache.get(id);
+
+if(cached){
+return cached;
+}
+
+let document = {
+id: id,
+title: "Backend Engineer",
+}
+
+cache.set(id, document);
+return document;
+} 
+
+
+this is just a lookup pattern demonstration not Production level of code.
+Problems:
+- No expiration.
+- No memory limit.
+- No eviction policy.
+- No persistence.
+- No coordination between application instances.
+- No invalidation when the underlying document changes.
+
+GO::
+package main
+import "sync"
+
+type Document struct {
+ID string
+title string
+}
+
+type Cache struct {
+mu sync.RWMutex
+items  map[string]Document
+}
+
+func NewCache() *Cache{
+return &Cache{
+    items: make(map[string]Document)
+}
+}
+
+func (c *Cache) Get(id string) (Document, Bool){
+c.mu.RLock()
+defer c.mu.RUnlock()
+
+docs, exists := c.items[id]
+return docs, exists
+}
+
+func (c *Cache) Set(id string, doc Document){
+c.mu.Lock()
+defer c.mu.Unlock()
+c.items[id] = doc
+}
+
+sync.RWMutex protects concurrent access to the map.
+- Multiple readers can acquire RLock.
+- A writer acquires Lock.
+- The lock is released using defer.
+This protects the map from concurrent access races. It does not solve cache expiration, invalidation or consistency across multiple application instances.
+
 
