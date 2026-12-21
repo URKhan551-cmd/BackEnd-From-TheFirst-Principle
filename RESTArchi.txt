@@ -547,6 +547,32 @@ WHERE status = $1
   Never assume query parameters are trustworthy. Validate allowed filter fields and values, and enforce authorization independently of filtering.
 
 
+NODE BASED Filtering 
+Compare:
+// Inefficient
+const all = await db.getAllDocuments();
+
+const published = all.filter(
+  doc => doc.status === "published"
+);
+
+
+With:
+-- Better
+SELECT id, title
+FROM documents
+WHERE status = 'published';
+
+
+The database can use indexes and its query execution engine to reduce the amount of data returned.
+
+This reduces:
+- Network traffic between database and application.
+- Application memory consumption.
+- Serialization work.
+- Processing time.
+The database is not automatically faster for every possible filter, but pushing suitable filtering operations to the database is usually the correct design.
+
   __________________________________________________________________________________
 4: SORTING controlling result of an order:
 GET /documents?sort=createdAt&order=desc
@@ -683,4 +709,54 @@ Once your application has multiple endpoints, parameters, response formats and a
 
 OpenAPI provides a machine-readable description of an HTTP API.
 
+YAML FORMAT DESIGN::
+
+openapi: 3.1.0
+
+info:
+  title: Document API
+  version: 1.0.0
+
+paths:
+  /documents:
+    get:
+      summary: List documents
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - draft
+              - published
+              - archived
+
+      responses:
+        "200":
+          description: Documents retrieved successfully
+
+    post:
+      summary: Create a document
+      responses:
+        "201":
+          description: Document created
+
+
+OpenAPI can describe:
+- Endpoints and HTTP methods.
+- Query and path parameters.
+- Request-body schemas.
+- Response schemas.
+- Status codes.
+- Authentication mechanisms.
+- Error responses.
+It can also support client generation, server stubs, validation and interactive documentation.
 
