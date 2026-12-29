@@ -760,3 +760,14 @@ OpenAPI can describe:
 - Error responses.
 It can also support client generation, server stubs, validation and interactive documentation.
 
+
+
+_______________________________
+Building a document-management API
+We'll build the same application twice:
+1. Node.js: JavaScript, Node HTTP runtime and PostgreSQL.
+2. Go: Go standard library HTTP server and PostgreSQL.
+
+in second file we implement the whole thing in NODE and GO
+
+RESTArchiImplement.txt           
