@@ -19,3 +19,47 @@ A document-management service with these capabilities:
 - Handle concurrent updates.
 - Document the API using OpenAPI.
 - Test success cases, failures and edge cases.
+
+
+DEFINE the api contract first:
+before writing code; establish what the client can request.
+
+METHOD     ENDPOINT                  RESPONSIBILITY
+POST       /api/v1/documents        Create document
+GET        /api/v1/documents        List documents  - retrieve
+GET        /api/v1/documents/:id    Retrieve document
+PUT        /api/v1/documents/:id    Replace editable fields
+PATCH      /api/v1/documents/:id    partially update document
+DELETE     /api/v1/documents/:id    Delete document
+
+
+GET /api/v1/documents?status=published&limit=20&sort=createdAt&order=desc
+
+
+Individual document response:
+{
+  "id": "doc-101",
+  "title": "Backend Engineering",
+  "description": "Learning distributed systems",
+  "status": "published",
+  "createdAt": "2026-12-21T10:00:00Z",
+  "updatedAt": "2026-12-21T10:30:00Z"
+}
+
+
+3. Database design
+We'll use PostgreSQL for persistent document metadata.
+documents
+Column	              Type	                  Responsibility
+id	              UUID	                  Unique document identity
+owner_id	      UUID	                  Document owner
+title	           VARCHAR(255)	                  Document title
+description	     TEXT	                  Document description
+status	           VARCHAR(20)	                  draft/published/archived
+version	             INTEGER	                 Optimistic concurrency
+created_at	   TIMESTAMPTZ	                 Creation timestamp
+updated_at	   TIMESTAMPTZ	                 Last update timestamp
+
+
+SQL initial:   TABLE (literally means rows and columns)
+
