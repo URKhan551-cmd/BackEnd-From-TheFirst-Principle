@@ -62,4 +62,190 @@ updated_at	   TIMESTAMPTZ	                 Last update timestamp
 
 
 SQL initial:   TABLE (literally means rows and columns)
+__________________________________________
+
+4: Architechture and Seperation of concerns.
+
+HTTP layer (Routes, req parsing, response serialization)
+MiddleWare layer (Authentication, validation, logging, limits)
+Service Layer (Business rule & application orchestration)
+Repository layer  (SQL queries, Transactions, persistance)
+PostgreSQL  (Persistent document metadata)
+
+
+____________________________________________
+5: Implementation: 
+
+1. Project foundation
+   
+   Initialize Node.js and Go projects, configure PostgreSQL, establish environment configuration and database connectivity.
+2. HTTP server and routing
+   
+   Understand how requests reach handlers, how routers dispatch and how responses are written.
+3. Request validation and error handling
+   
+   Handle malformed JSON, invalid UUIDs, oversized bodies, missing fields and incorrect methods.
+4. Service and repository layers
+   
+   Implement document creation, retrieval, modification and deletion.
+5. Database concurrency
+   
+   Transactions, atomic updates, optimistic locking and race conditions.
+6. Pagination and query optimization
+   
+   Cursor pagination, filtering, sorting, indexing and query plans.
+7. Authentication and authorization
+   
+   Identity, access tokens, ownership checks and security boundaries. 
+
+8. Production Engineering :
+   Logging, tests, rate limiting, timeout, observability, OpenAPI and deployement.
+
+___________________________
+Document architecture
+
+PostgreSQL — Metadata
+- Document ID
+- Owner ID
+- Filename
+- MIME type
+- File size
+- Storage location
+- SHA-256 checksum
+- Creation date
+Storage reference
+
+Object storage / filesystem — File bytes
+- PDF
+- Images
+- Videos
+- Other uploaded files
+For large files, object storage is usually a better choice than storing the entire file in an ordinary relational database row.
+
+________________________________________________________________
+Q2. Two users update the same document
+(Needs deeper understanding)
+
+You said:
+It's concurrency. We will handle multiple requests through concurrency.
+
+Correctly identifying concurrency is the first step, but concurrency itself doesn't prevent lost updates.
+
+In fact, concurrency is what creates the problem.
+
+Imagine a document initially contains:
+{
+  "title": "Backend",
+  "description": "HTTP basics",
+  "version": 1
+}
+
+Two users retrieve this document simultaneously.
+
+Timeline of a lost update
+1. Initial state
+   Database contains version 1.
+2. User A reads version 1
+   Changes title to Backend Engineering.
+3. User B reads version 1
+   Changes description to Distributed Systems.
+4. User A updates
+   Database now contains A's changes.
+5. User B updates
+   B writes the old representation with their changes, potentially overwriting A's title.
+The final state might be:
+{
+  "title": "Backend",
+  "description": "Distributed Systems",
+  "version": 1
+}
+
+User A's update has been lost.
+Solution: Optimistic concurrency control
+We introduced a version column in our schema for exactly this reason.
+
+The database update becomes conditional:
+UPDATE documents
+SET
+    title = $1,
+    version = version + 1,
+    updated_at = NOW()
+WHERE id = $2
+  AND version = $3
+RETURNING *;
+
+Suppose the current version is 1.
+
+User A submits version 1:
+WHERE id = 'doc-101'
+AND version = 1
+
+One row is updated. The database increments the version to 2.
+
+User B submits their stale version 1:
+WHERE id = 'doc-101'
+AND version = 1
+
+Zero rows are updated because the database now contains version 2.
+
+The application detects this and returns:
+HTTP/1.1 412 Precondition Failed
+
+The important thing is that the comparison and update happen as one atomic database statement.
+
+Engineering distinction:
+- Concurrency means multiple operations can overlap.
+- Synchronization controls access to shared resources.
+- Optimistic concurrency detects conflicting changes.
+- Transactions provide atomicity and consistency for groups of database operations.
+A mutex in Go or a JavaScript lock can help coordinate operations within a process, but it does not automatically protect data shared by multiple application instances. Database-level concurrency control is essential here.
+
+_____________________________________________//
+Module 7.1 — Let's establish the project foundation
+Before writing endpoints, we'll establish the same domain model in both languages.
+Project structure
+Node.js
+document-api-node/
+├── src/
+│   ├── config/
+│   ├── routes/
+│   ├── controllers/
+│   ├── services/
+│   ├── repositories/
+│   ├── middleware/
+│   └── server.js
+├── tests/
+├── migrations/
+└── package.json
+
+
+Go
+document-api-go/
+├── cmd/
+│   └── api/
+├── internal/
+│   ├── config/
+│   ├── http/
+│   ├── service/
+│   ├── repository/
+│   └── domain/
+├── migrations/
+├── tests/
+└── go.mod
+
+we will use :
+*POSTGRESS for metadata.
+*Node native HTTP concepts first, then idiomatic HTTP framework.
+*GO http standard library.
+*Environment variables for config.
+*SQL migration for schema management.
+
+
+** PERSISTANCE : if postgreSQL is run on another server and our NODE,js app crashes, why can docsuments
+                still exists.? what is the role of DB process and storage ?
+** ATOMICITY:: why is this unsafe ?
+              const doc = await repository.findById(id);
+              if(doc.version === requestedVersion){ await repository.update(id, changes);}
+           think about what could happen between findbyid and update operations.
+________________________________________//
 
