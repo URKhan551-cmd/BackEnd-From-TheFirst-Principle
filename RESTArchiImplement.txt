@@ -1,0 +1,21 @@
+Building a document-management API
+We'll build the same application twice:
+1. Node.js: JavaScript, Node HTTP runtime and PostgreSQL.
+2. Go: Go standard library HTTP server and PostgreSQL.
+
+Both implementations will use the same API contract and database schema. This lets us compare language/runtime behavior without changing the system's requirements.
+1. What are we building?
+A document-management service with these capabilities:
+- Create documents.
+- Retrieve one document or list documents.
+- Update individual fields.
+- Replace editable document data.
+- Delete documents.
+- Filter by status and owner.
+- Sort results.
+- Paginate with cursors.
+- Authenticate requests.
+- Validate input.
+- Handle concurrent updates.
+- Document the API using OpenAPI.
+- Test success cases, failures and edge cases.
